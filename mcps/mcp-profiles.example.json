@@ -1,0 +1,15 @@
+{
+  "rea": {
+    "image": "artex-mcp-rea:local",
+    "command": "/usr/local/bin/rea-task",
+    "args": ["mcp"],
+    "env": {"REA_JADX_HEAP_MIB": "2048"},
+    "memory_mib": 4096
+  },
+  "neurosploit": {
+    "image": "artex-mcp-neurosploit:local",
+    "command": "/usr/local/bin/neurosploit-mcp",
+    "args": [],
+    "memory_mib": 4096
+  }
+}

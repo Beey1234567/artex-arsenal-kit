@@ -1,0 +1,46 @@
+{
+  "key": "httpx_probe",
+  "description": "Authorized HTTP probing with ProjectDiscovery httpx: status, title, tech detection and web server, using a realistic User-Agent and update-check disabled.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "description": "URL or host to probe"
+      },
+      "timeout": {
+        "type": "integer",
+        "description": "Per-request timeout in seconds",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 60
+      },
+      "user_agent": {
+        "type": "string",
+        "description": "Override User-Agent (default realistic Chrome)"
+      },
+      "tech_detect": {
+        "type": "boolean",
+        "description": "Enable technology detection",
+        "default": true
+      }
+    },
+    "required": [
+      "target"
+    ]
+  },
+  "agents": [
+    "worker",
+    "pentest",
+    "mainagent",
+    "auto",
+    "retester"
+  ],
+  "enabled": true,
+  "kind": "script",
+  "deferred": true,
+  "exec": {
+    "code": "import json, os, sys\n\nUA_DEFAULT = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36\"\n\ndef params():\n    raw = sys.stdin.read() if not sys.stdin.isatty() else \"\"\n    try:\n        data = json.loads(raw) if raw.strip() else {}\n    except Exception:\n        data = {}\n    if not isinstance(data, dict):\n        data = {}\n    for k, v in os.environ.items():\n        if k.startswith(\"TOOL_\"):\n            data.setdefault(k[5:].lower(), v)\n    return data\n\ndef p(data, key, default=None):\n    v = data.get(key, default)\n    if v is None:\n        return default\n    if isinstance(v, bool):\n        return v\n    if isinstance(v, (int, float)):\n        return v\n    s = str(v).strip()\n    return s if s != \"\" else default\n\ndef boolp(data, key, default=False):\n    v = data.get(key, default)\n    if isinstance(v, bool):\n        return v\n    if isinstance(v, (int, float)):\n        return bool(v)\n    return str(v).strip().lower() in (\"1\", \"true\", \"yes\", \"on\")\n\ndef out(text, limit=120000):\n    text = str(text)\n    if len(text) > limit:\n        text = text[:limit] + \"\\n...[truncated]...\"\n    print(text)\n\ndef run(args, timeout=120, env=None):\n    import subprocess\n    e = os.environ.copy()\n    if env:\n        e.update(env)\n    try:\n        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=e)\n        body = (r.stdout or \"\") + (r.stderr or \"\")\n        if r.returncode != 0:\n            body += \"\\n[exit code %d]\" % r.returncode\n        return body.strip()\n    except FileNotFoundError:\n        return \"ERROR: command not found: \" + args[0]\n    except subprocess.TimeoutExpired:\n        return \"ERROR: timed out after %ss: %s\" % (timeout, \" \".join(args[:3]))\n    except Exception as ex:\n        return \"ERROR: \" + str(ex)\n\ndata = params()\ntarget = p(data, \"target\")\ntimeout = int(p(data, \"timeout\", 10) or 10)\nua = p(data, \"user_agent\", UA_DEFAULT) or UA_DEFAULT\ntech = boolp(data, \"tech_detect\", True)\nif not target or target.startswith(\"-\"):\n    out(\"ERROR: target is required and must not start with '-'\")\n    sys.exit(0)\nargs = [\"httpx\", \"-u\", target, \"-silent\", \"-status-code\", \"-title\", \"-web-server\", \"-timeout\", str(timeout), \"-duc\", \"-H\", \"User-Agent: \" + ua]\nif tech:\n    args.append(\"-tech-detect\")\nout(run(args, timeout=timeout + 45) or \"(no output)\")\n",
+    "timeout_ms": 90000
+  }
+}

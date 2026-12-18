@@ -1,0 +1,22 @@
+[
+  {
+    "name": "neurosploit",
+    "transport": "stdio",
+    "command": "neurosploit-mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "rea",
+    "transport": "stdio",
+    "command": "/usr/local/bin/rea-task",
+    "args": ["mcp"],
+    "env": {"REA_JADX_HEAP_MIB": "2048"},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  }
+]

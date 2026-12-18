@@ -1,0 +1,72 @@
+{
+  "name": "artex-arsenal-kit",
+  "version": "1.0.0",
+  "description": "Cross-platform upgrade kit for ARTEX: skills, custom tools, MCP presets, hardening rules, stealth profiles and installer.",
+  "artex_upstream": "https://github.com/BaaRai/ARTEX",
+  "license": "MIT",
+  "skills": [
+    "ad-acl-delegation-abuse",
+    "ad-adcs-escalation",
+    "ad-coercion-relay",
+    "ad-credential-access",
+    "ad-engagement-contract",
+    "ad-recon-enum",
+    "ai-redteam",
+    "bugbounty-hunter",
+    "cloud-and-infra-security",
+    "code-audit-playbooks",
+    "container-security-playbooks",
+    "mobile-security-playbooks",
+    "pentest-internal-network",
+    "pentest-mobile",
+    "pentest-web-methodology",
+    "red-team-operations",
+    "reverse-engineering-playbook",
+    "stealth-fingerprint-control",
+    "vulnerability-playbooks",
+    "web-payloads-advanced"
+  ],
+  "custom_tools": [
+    "cors_check",
+    "dns_lookup",
+    "ffuf_fuzz",
+    "graphql_introspect",
+    "hash_identify",
+    "http_probe",
+    "httpx_probe",
+    "jwt_alg_none",
+    "jwt_decode",
+    "nmap_scan",
+    "nuclei_scan",
+    "payload_encode",
+    "robots_sitemap",
+    "sqlmap_test",
+    "subfinder_enum",
+    "tls_inspect",
+    "whois_lookup",
+    "wordlist_inventory"
+  ],
+  "mcps": [
+    "neurosploit",
+    "rea"
+  ],
+  "intercept_rules": [
+    "[arsenal] Third-party code download from code/exploit hosts",
+    "[arsenal] git clone",
+    "[arsenal] Package installation",
+    "[arsenal] Remote content piped to a shell",
+    "[arsenal] Access to server keys or DSN"
+  ],
+  "env_profiles": [
+    "balanced",
+    "lab",
+    "stealth"
+  ],
+  "default_agents": [
+    "worker",
+    "pentest",
+    "mainagent",
+    "retester"
+  ],
+  "default_env_profile": "balanced"
+}
