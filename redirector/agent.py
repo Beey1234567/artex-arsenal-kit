@@ -24,6 +24,7 @@ def auth_ok(header, token):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "artex-redirector/1.0"
+    timeout = 30
 
     def log_message(self, fmt, *args):
         pass
@@ -64,12 +65,16 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(msg, list):
             out = []
             for item in msg:
-                resp = mcp_proto.process_message(item, lambda name, args: dispatch(mcp_proto.TOOL_ROUTES[name][0], args, cfg))
+                resp = mcp_proto.process_message(
+                    item, lambda name, args: dispatch(mcp_proto.TOOL_ROUTES[name][0], args, cfg)
+                )
                 if resp is not None:
                     out.append(resp)
             self._send(200, out)
             return
-        resp = mcp_proto.process_message(msg, lambda name, args: dispatch(mcp_proto.TOOL_ROUTES[name][0], args, cfg))
+        resp = mcp_proto.process_message(
+            msg, lambda name, args: dispatch(mcp_proto.TOOL_ROUTES[name][0], args, cfg)
+        )
         if resp is None:
             self._send(202, {})
         else:
@@ -123,6 +128,7 @@ def make_server(cfg):
     tls_key = cfg.get("tls_key")
     if tls_cert and tls_key:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(certfile=tls_cert, keyfile=tls_key)
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     return srv
@@ -133,18 +139,26 @@ def run_reverse(cfg, relay_url, agent_name, token):
     poll_url = relay + "/agent/poll?" + urllib.parse.urlencode({"name": agent_name, "timeout": 25})
     result_url = relay + "/agent/result"
     headers = {"Authorization": "Bearer " + token, "User-Agent": "artex-redirector-agent/1.0"}
+    ssl_ctx = None
+    ca_cert = cfg.get("relay_ca_cert")
+    if ca_cert:
+        ssl_ctx = ssl.create_default_context(cafile=ca_cert)
     print("[redirector] reverse tunnel polling %s as %s" % (relay, agent_name), file=sys.stderr)
     while True:
         req = urllib.request.Request(poll_url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=40) as resp:
+            with urllib.request.urlopen(req, timeout=40, context=ssl_ctx) as resp:
                 if resp.status == 204:
                     continue
                 job = json.loads(resp.read().decode("utf-8", "replace") or "{}")
         except urllib.error.HTTPError as ex:
             if ex.code == 204:
                 continue
-            print("[redirector] poll HTTP %s: %s" % (ex.code, ex.read(300).decode("utf-8", "replace")), file=sys.stderr)
+            print(
+                "[redirector] poll HTTP %s: %s"
+                % (ex.code, ex.read(300).decode("utf-8", "replace")),
+                file=sys.stderr,
+            )
             time.sleep(2)
             continue
         except Exception as ex:
@@ -161,14 +175,28 @@ def run_reverse(cfg, relay_url, agent_name, token):
             status, body = dispatch(path, payload, cfg)
         except Exception as ex:
             status, body = 500, {"ok": False, "error": str(ex)}
+        duration_ms = int((time.time() - t0) * 1000)
         result = {"job_id": job_id, "status": status, "body": body}
         try:
-            r = urllib.request.Request(result_url, data=json.dumps(result).encode(), method="POST", headers=dict(headers, **{"Content-Type": "application/json"}))
-            with urllib.request.urlopen(r, timeout=20) as _:
+            r = urllib.request.Request(
+                result_url,
+                data=json.dumps(result).encode("utf-8"),
+                method="POST",
+                headers=dict(headers, **{"Content-Type": "application/json"}),
+            )
+            with urllib.request.urlopen(r, timeout=20, context=ssl_ctx) as _:
                 pass
         except Exception as ex:
             print("[redirector] result post failed for %s: %s" % (job_id, ex), file=sys.stderr)
-        audit_log(cfg, "reverse", {"job_id": job_id, "path": path}, True, status, "duration_ms=%d" % int((time.time() - t0) * 1000), int((time.time() - t0) * 1000))
+        audit_log(
+            cfg,
+            "reverse",
+            {"job_id": job_id, "path": path},
+            True,
+            status,
+            "duration_ms=%d" % duration_ms,
+            duration_ms,
+        )
 
 
 def main():
@@ -181,7 +209,10 @@ def main():
     cfg = load_config(args.config)
     token = token_from_config(cfg)
     if not token:
-        print("ERROR: redirector token is required (set token_env environment variable or token in config)", file=sys.stderr)
+        print(
+            "ERROR: redirector token is required (set token_env environment variable or token in config)",
+            file=sys.stderr,
+        )
         return 1
     mode = str(cfg.get("mode", "direct")).lower()
     if args.reverse or mode == "reverse":
@@ -197,7 +228,11 @@ def main():
             return 0
     srv = make_server(cfg)
     host, port = srv.server_address[:2]
-    print("[redirector] listening on %s:%s (agent=%s, auth=required)" % (host, port, cfg.get("agent_name", "redirector")), file=sys.stderr)
+    print(
+        "[redirector] listening on %s:%s (agent=%s, auth=required)"
+        % (host, port, cfg.get("agent_name", "redirector")),
+        file=sys.stderr,
+    )
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
