@@ -2,6 +2,14 @@
 
 The kit's `stealth` profile reduces obvious tool/default-client fingerprints in ARTEX. It does not provide anonymity, and it never bypasses scope, authorization, target-gate or egress controls.
 
+## Fingerprint-removal setup
+
+```bash
+python3 scripts/artex_kit.py strip-fingerprints --artex-dir /opt/ARTEX
+```
+
+This applies the strict `opsec` profile (`ARTEX_NOISE_PROFILE=quiet`, sandbox required, untrusted boundary on, realistic UA, update check off, shared browser off, interactive shell off), backs up and removes `task_user_agents`/`assessment_identification` from `config.json` (no `ARTEX-Assessment` label on the wire), runs the audit and reminds you to recreate the container. Re-run `artex_kit.py audit` to verify.
+
 ## What the installer changes
 
 `artex_kit.py apply-env --profile stealth` adds or keeps these keys in `<artex>/.env`:
@@ -27,6 +35,10 @@ Why each matters:
 - `ARTEX_SHARED_BROWSER=false` avoids launching an operator-visible browser session when not needed.
 - `ARTEX_UNTRUSTED_BOUNDARY=1` frames tool output as data, reducing prompt-injection success from target content.
 - `ARTEX_SANDBOX=required` and `ARTEX_LANDLOCK=enforce` keep agent commands isolated.
+
+## OPSEC profile
+
+`presets/env/opsec.env` is the strict profile for decoy/honeypot-aware engagements: `ARTEX_SANDBOX=required`, `ARTEX_LANDLOCK=enforce`, `ARTEX_UNTRUSTED_BOUNDARY=1`, `ARTEX_NOISE_PROFILE=quiet`, realistic `ARTEX_TARGET_USER_AGENT`, `ARTEX_UPDATE_CHECK=0`, `ARTEX_SHARED_BROWSER=false`, `ARTEX_SANDBOX_INTERACTIVE_SHELL=0`, DNSLog polling 15s and anti-poll/fail-loop guards. Pair it with `decoy-honeypot-detection` and `docs/OPSEC-DECOYS.md`.
 
 ## Remove ARTEX-specific wire markers
 

@@ -22,6 +22,13 @@ With `ARTEX_URL` + `ARTEX_TOKEN` (operator JWT, `Authorization: Bearer`):
 
 All requests use `urllib` with redirects disabled so a bearer token is never forwarded to another origin.
 
+## Additional kit modules
+
+- `c2/` — dependency-free C2 adapters (Sliver, Adaptix, Cobalt Strike, generic HTTP), CLI and MCP stdio server; every action is appended to an audit JSONL ledger.
+- `presets/env/opsec.env` + `strip-fingerprints` — strict OPSEC env profile and removal of assessment-label fingerprints from `config.json` (with backups).
+- `custom-tools/decoy_detect.json` + `decoy-honeypot-detection` skill — static inspection of URLs/workspace artifacts for ArtexPot-style decoys and honeypots; never executes artifacts.
+- `assets/artex-platform.png` — platform screenshot captured from `/opt/ARTEX/web` in mock mode with Playwright.
+
 ## Runtime behavior
 
 - Custom tools are stored in ARTEX's `tools` table with `system=false`, `kind=script` and `exec.code` (Python). They run through the same sandboxed script executor as manually created tools and are subject to target gate, stateful guard and egress policy.

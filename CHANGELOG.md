@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Added 8 skills: `cve-research-fingerprint`, `end-to-end-pentest`, `exploit-development`, `recon-oneliners`, `web-exploitation`, `post-exploitation`, `c2-operations`, `decoy-honeypot-detection`.
+- Added 11 custom tools: `cve_lookup`, `tech_fingerprint`, `subdomain_takeover_check`, `dns_axfr_check`, `jwt_crack`, `ssti_probe`, `xss_reflection_check`, `open_redirect_check`, `secret_scan`, `s3_bucket_check`, `decoy_detect` (total 29).
+- Added C2 adapter framework (`c2/`) for SliverC2, AdaptixC2, Cobalt Strike and generic HTTP bridges with CLI, MCP stdio server, audit ledger and config examples.
+- Expanded MCP presets to 10: neurosploit, rea, ida-pro-mcp, ghidra-mcp, radare2-mcp, binaryninja-mcp, frida-mcp, burp-mcp, metasploit-mcp and c2-adapters, plus runner profile examples.
+- Added ArtexPot/decoy/honeypot detection skill, `decoy_detect` tool, `opsec` env profile, `strip-fingerprints` command and `[arsenal] Decoy/honeypot artifact execution` intercept rule.
+- Added platform screenshot (`assets/artex-platform.png`) and expanded documentation (OPSEC-DECOYS, C2, MCP, custom tools, stealth, best practices).
+
 ## 1.0.0
 
 - Initial release of ARTEX Arsenal Kit.

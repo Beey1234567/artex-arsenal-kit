@@ -19,7 +19,7 @@ cd artex-arsenal-kit
 python3 scripts/artex_kit.py validate
 ```
 
-Expected output: `kit valid: 20 skills, 18 custom tools, 2 MCP presets, 5 rules, 3 env profiles`.
+Expected output: `kit valid: 28 skills, 29 custom tools, 10 MCP presets, 6 rules, 4 env profiles`.
 
 ## 4. Install
 
@@ -56,7 +56,7 @@ python scripts\artex_kit.py install --artex-dir C:\ARTEX --profile stealth
 What happens:
 
 1. The kit validates itself.
-2. The env profile is merged into `<artex>/.env` (existing values are preserved; a backup `.env.arsenal.bak-<timestamp>` is created when changed).
+2. The env profile (`balanced`, `stealth`, `lab` or `opsec`) is merged into `<artex>/.env` (existing values are preserved; a backup `.env.arsenal.bak-<timestamp>` is created when changed).
 3. Kit skills are copied to `<artex>/skills/`. Existing kit skills are updated; conflicting non-kit skills are skipped unless `--force` (then backed up under `<artex>/.arsenal-backups/`).
 4. With a token, custom tools are created/updated via `/api/tools/custom`, MCP presets via `/api/mcp`, rules via `/api/intercept/rules`, and visibility via `/api/agents/{key}/visibility`.
 5. State is saved in `<artex>/.artex-arsenal-kit.json`.

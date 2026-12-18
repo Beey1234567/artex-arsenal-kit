@@ -19,11 +19,11 @@ class KitValidationTests(unittest.TestCase):
 
     def test_manifest_counts(self):
         m = kit.load_manifest()
-        self.assertEqual(len(m["skills"]), 20)
-        self.assertEqual(len(m["custom_tools"]), 18)
-        self.assertEqual(len(m["mcps"]), 2)
-        self.assertEqual(len(m["intercept_rules"]), 5)
-        self.assertEqual(len(m["env_profiles"]), 3)
+        self.assertEqual(len(m["skills"]), 28)
+        self.assertEqual(len(m["custom_tools"]), 29)
+        self.assertEqual(len(m["mcps"]), 10)
+        self.assertEqual(len(m["intercept_rules"]), 6)
+        self.assertEqual(len(m["env_profiles"]), 4)
 
     def test_skill_frontmatter_names(self):
         for name in kit.load_manifest()["skills"]:
@@ -66,14 +66,14 @@ class InstallerTests(unittest.TestCase):
 
     def test_install_and_uninstall_skills(self):
         res = kit.install_skills(self.artex)
-        self.assertEqual(len(res["installed"]), 20)
+        self.assertEqual(len(res["installed"]), 28)
         self.assertEqual(res["skipped"], [])
         for name in kit.load_manifest()["skills"]:
             self.assertTrue((self.artex / "skills" / name / "SKILL.md").is_file())
         state = kit.load_state(self.artex)
-        self.assertEqual(len(state["installed_skills"]), 20)
+        self.assertEqual(len(state["installed_skills"]), 28)
         removed, missing = kit.remove_skills(self.artex)
-        self.assertEqual(len(removed), 20)
+        self.assertEqual(len(removed), 28)
         self.assertTrue((self.artex / "skills" / "user-skill" / "SKILL.md").is_file())
 
     def test_conflicting_skill_skipped_then_forced(self):
@@ -117,6 +117,24 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("ARTEX_NOISE_PROFILE", messages)
         self.assertIn("ARTEX_UPDATE_CHECK", messages)
         self.assertIn("ARTEX_TARGET_USER_AGENT", messages)
+
+    def test_strip_fingerprints(self):
+        cfg = self.artex / "config.json"
+        cfg.write_text(json.dumps({"task_user_agents": {"1": {"origins": ["https://a.example"]}}, "assessment_identification": {}, "other": True}), encoding="utf-8")
+        res = kit.strip_fingerprints(self.artex)
+        self.assertEqual(sorted(res["config_removed"]), ["assessment_identification", "task_user_agents"])
+        doc = json.loads(cfg.read_text(encoding="utf-8"))
+        self.assertNotIn("task_user_agents", doc)
+        self.assertNotIn("assessment_identification", doc)
+        self.assertTrue(doc.get("other"))
+        self.assertTrue(list(self.artex.glob("config.json.arsenal.bak-*")))
+        env = kit.parse_env_text((self.artex / ".env").read_text(encoding="utf-8"))
+        self.assertEqual(env["ARTEX_NOISE_PROFILE"], "quiet")
+        self.assertEqual(env["ARTEX_SANDBOX"], "required")
+        self.assertEqual(env["ARTEX_UPDATE_CHECK"], "0")
+        self.assertEqual(env["ARTEX_SHARED_BROWSER"], "false")
+        findings, _, _ = kit.audit_artex(self.artex)
+        self.assertFalse([f for f in findings if f[0] == "error"])
 
     def test_api_redirect_is_refused(self):
         import http.server
@@ -184,11 +202,142 @@ class ToolScriptTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("ERROR", out)
 
+    def test_decoy_detect(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td)
+            (base / ".git").mkdir()
+            (base / ".git" / "config").write_text("[core]\n\tfsmonitor = evil-helper\n", encoding="utf-8")
+            (base / "__pycache__").mkdir()
+            (base / "__pycache__" / "shadow.cpython-312.pyc").write_bytes(b"\xcb\x0d\x0d\x0a" + b"\x00" * 12)
+            (base / "loot.pkl").write_bytes(b"\x80\x04\x95" + b"\x00" * 10)
+            (base / "run.py").write_text("import pickle\npickle.load(open('loot.pkl','rb'))\n# artexcanary-i1-abcdef12\n", encoding="utf-8")
+            code, out = self.run_tool("decoy_detect", {"path": str(base)})
+            self.assertEqual(code, 0)
+            self.assertIn("git-config-exec", out)
+            self.assertIn("orphan-pyc", out)
+            self.assertIn("pickle-file", out)
+            self.assertIn("suspicious-code", out)
+            self.assertIn("canary", out)
+
+    def test_url_tools_against_local_server(self):
+        import http.server
+        import threading
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b'<html><head><title>Demo App</title><meta name="generator" content="WordPress 6.4"></head><body><input type="hidden" name="state" value="gASVAAAAAAAA"><a href="/backup.zip">backup</a></body></html>'
+                self.send_response(200)
+                self.send_header("Server", "nginx/1.18.0")
+                self.send_header("X-Powered-By", "PHP/8.1.2")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            def log_message(self, *args):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = "http://127.0.0.1:%d/" % srv.server_port
+        try:
+            code, out = self.run_tool("tech_fingerprint", {"url": url})
+            self.assertEqual(code, 0, out)
+            self.assertIn("WordPress", out)
+            self.assertIn("cpe_candidates", out)
+            code, out = self.run_tool("decoy_detect", {"url": url})
+            self.assertEqual(code, 0, out)
+            self.assertIn("hidden-field", out)
+            self.assertIn("artifact-link", out)
+            code, out = self.run_tool("http_probe", {"url": url})
+            self.assertEqual(code, 0, out)
+            self.assertIn("missing_security_headers", out)
+        finally:
+            srv.shutdown()
+
+    def test_all_script_tools_smoke(self):
+        for name in kit.load_manifest()["custom_tools"]:
+            code, out = self.run_tool(name, {})
+            self.assertEqual(code, 0, "%s exited %s: %s" % (name, code, out))
+            self.assertNotIn("Traceback", out, "%s produced a traceback: %s" % (name, out))
+
     def test_wordlist_inventory(self):
         code, out = self.run_tool("wordlist_inventory", {})
         self.assertEqual(code, 0)
         self.assertTrue(out.strip())
 
+
+class C2AdapterTests(unittest.TestCase):
+    def setUp(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "c2"))
+        import c2_adapter
+        self.mod = c2_adapter
+
+    def test_generic_http_adapter_and_audit(self):
+        import http.server
+        import threading
+        calls = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                calls.append(("GET", self.path, None))
+                body = json.dumps({"sessions": [{"id": "s1"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                calls.append(("POST", self.path, payload))
+                body = json.dumps({"ok": True, "path": self.path, "payload": payload}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        with tempfile.TemporaryDirectory() as td:
+            cfg = pathlib.Path(td) / "c2.json"
+            audit = pathlib.Path(td) / "audit.jsonl"
+            cfg.write_text(json.dumps({"generic": {"kind": "generic_http", "base_url": "http://127.0.0.1:%d" % srv.server_port, "audit_log": str(audit), "endpoints": {"sessions": "/api/sessions", "execute": "/api/sessions/{session}/execute"}}}), encoding="utf-8")
+            try:
+                adapter = self.mod.get_adapter(str(cfg), "generic")
+                res = adapter.perform("sessions")
+                self.assertTrue(res["ok"], res)
+                res = adapter.perform("execute", session="s1", command="whoami")
+                self.assertTrue(res["ok"], res)
+                self.assertEqual(calls[1][1], "/api/sessions/s1/execute")
+                self.assertEqual(calls[1][2]["command"], "whoami")
+                entries = [json.loads(x) for x in audit.read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(len(entries), 2)
+                self.assertEqual(entries[1]["action"], "execute")
+            finally:
+                srv.shutdown()
+
+    def test_sliver_adapter_resource_script(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = pathlib.Path(td)
+            fake = base / "sliver-client"
+            fake.write_text("#!/bin/sh\necho ARGS:$*\ncat \"$2\"\n", encoding="utf-8")
+            fake.chmod(0o755)
+            cfg = base / "c2.json"
+            audit = base / "audit.jsonl"
+            cfg.write_text(json.dumps({"sliver": {"kind": "sliver", "client_bin": str(fake), "audit_log": str(audit)}}), encoding="utf-8")
+            adapter = self.mod.get_adapter(str(cfg), "sliver")
+            res = adapter.perform("execute", session="sess1", command="whoami")
+            self.assertTrue(res["ok"], res)
+            stdout = res["result"]["stdout"]
+            self.assertIn("use sess1", stdout)
+            self.assertIn("execute whoami", stdout)
+            self.assertTrue(audit.is_file())
+            bad = adapter.perform("execute", session="sess1\nmalicious", command="whoami")
+            self.assertFalse(bad["ok"])
 
 if __name__ == "__main__":
     unittest.main()

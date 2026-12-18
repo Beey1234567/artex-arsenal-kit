@@ -18,5 +18,84 @@
     "enabled": false,
     "insecure": false,
     "timeout_seconds": 120
+  },
+  {
+    "name": "ida-pro-mcp",
+    "transport": "stdio",
+    "command": "ida-pro-mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "ghidra-mcp",
+    "transport": "stdio",
+    "command": "ghidra-mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "radare2-mcp",
+    "transport": "stdio",
+    "command": "r2mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "binaryninja-mcp",
+    "transport": "stdio",
+    "command": "binaryninja-mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "frida-mcp",
+    "transport": "stdio",
+    "command": "frida-mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "burp-mcp",
+    "transport": "sse",
+    "url": "http://host.docker.internal:9876/sse",
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "metasploit-mcp",
+    "transport": "stdio",
+    "command": "msf-mcp",
+    "args": [],
+    "env": {},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
+  },
+  {
+    "name": "c2-adapters",
+    "transport": "stdio",
+    "command": "python3",
+    "args": ["/opt/artex-c2/c2_mcp_server.py"],
+    "env": {"ARTEX_C2_CONFIG": "/opt/artex-c2/c2-config.json"},
+    "enabled": false,
+    "insecure": false,
+    "timeout_seconds": 120
   }
 ]

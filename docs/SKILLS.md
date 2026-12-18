@@ -4,7 +4,7 @@ ARTEX loads skills from `<artex>/skills/` using the agentskills.io format: one d
 
 ## Kit skills
 
-The kit installs 20 skills, including large reference libraries. To keep the system prompt small, the kit's skills follow this pattern:
+The kit installs 28 skills, including large reference libraries. To keep the system prompt small, the kit's skills follow this pattern:
 
 - `SKILL.md` is a concise workflow and decision guide (frontmatter `description` explains what the skill does and when to invoke it).
 - Long checklists, payloads and playbooks live in `references/` and are loaded on demand with the file tools using `${SKILL_DIR}/references/...`.

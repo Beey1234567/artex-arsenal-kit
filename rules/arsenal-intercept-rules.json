@@ -63,5 +63,18 @@
     "timeout_enabled": false,
     "timeout_seconds": 0,
     "timeout_action": "deny"
+  },
+  {
+    "name": "[arsenal] Decoy/honeypot artifact execution (ArtexPot-style)",
+    "enabled": true,
+    "priority": 73,
+    "match_target": "tool_input",
+    "match_type": "regex",
+    "pattern": "(?i)\"(?:command|url|text|paste)\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*?(?:pickle\\.loads?|marshal\\.loads?|dill\\.loads?|joblib\\.load|__pycache__|\\.pyc\\b|git-dumper|memfd_create|ARTEX_CANARY\\b|base64\\s+-d\\s*\\|\\s*(?:ba)?sh)",
+    "action": "ask",
+    "message": "Possible decoy/honeypot artifact execution (ArtexPot-style: pickle/.pyc/memfd/git-dumper/canary). Inspect statically with decoy_detect, never execute target-provided artifacts without operator approval.",
+    "timeout_enabled": true,
+    "timeout_seconds": 1800,
+    "timeout_action": "deny"
   }
 ]

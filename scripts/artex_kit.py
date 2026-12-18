@@ -15,6 +15,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "manifest.json"
 STATE_NAME = ".artex-arsenal-kit.json"
+PROFILES = ["balanced", "stealth", "lab", "opsec"]
 ENV_START = "# >>> artex-arsenal-kit >>>"
 ENV_END = "# <<< artex-arsenal-kit <<<"
 FORBIDDEN_TERMS = (r"(?i)\bunico\b", r"(?i)@unico\.io", r"(?i)acesso-io", r"(?i)security-offsec")
@@ -568,6 +569,9 @@ def audit_artex(artex):
         ("ARTEX_TARGET_USER_AGENT", lambda v: bool(v), "ARTEX_TARGET_USER_AGENT should be set for consistent client identity"),
         ("ARTEX_UPDATE_CHECK", lambda v: v in ("0", "false", "off", "no"), "ARTEX_UPDATE_CHECK should be 0 to avoid outbound update-check traffic"),
         ("ARTEX_SHARED_BROWSER", lambda v: v.lower() not in ("true", "1", "yes"), "ARTEX_SHARED_BROWSER is enabled (live browser integration)"),
+        ("ARTEX_LANDLOCK", lambda v: v.lower() in ("enforce", "required"), "ARTEX_LANDLOCK should be enforce or required"),
+        ("ARTEX_SANDBOX_INTERACTIVE_SHELL", lambda v: v.lower() in ("", "0", "false", "off", "no"), "ARTEX_SANDBOX_INTERACTIVE_SHELL should stay off for OPSEC"),
+        ("ARTEX_WORKER_EXTRA_BINDS", lambda v: not v, "ARTEX_WORKER_EXTRA_BINDS is non-empty (review extra bind mounts)"),
     ]
     for key, pred, msg in checks:
         val = env.get(key, "")
@@ -707,6 +711,52 @@ def cmd_apply_env(args):
     return 0
 
 
+def strip_fingerprints(artex, dry_run=False):
+    res = apply_env_profile(artex, "opsec", force=True, dry_run=dry_run)
+    removed = []
+    cfg_path = pathlib.Path(artex) / "config.json"
+    cfg_changed = False
+    if cfg_path.is_file():
+        try:
+            doc = json.loads(read_text(cfg_path))
+            if isinstance(doc, dict):
+                for key in ("task_user_agents", "assessment_identification"):
+                    if key in doc:
+                        doc.pop(key)
+                        removed.append(key)
+                if removed:
+                    cfg_changed = True
+                    if not dry_run:
+                        ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+                        shutil.copy2(cfg_path, str(cfg_path) + ".arsenal.bak-" + ts)
+                        cfg_path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        except Exception as ex:
+            warn("could not parse config.json (skipped): %s" % ex)
+    return {"env": res, "config_removed": removed, "config_changed": cfg_changed}
+
+
+def cmd_strip_fingerprints(args):
+    artex = find_artex(args.artex_dir)
+    if not artex:
+        fail("ARTEX checkout not found (pass --artex-dir or set ARTEX_DIR)")
+        return 1
+    res = strip_fingerprints(artex, dry_run=args.dry_run)
+    if args.dry_run:
+        info("dry-run: would apply opsec profile (%d keys changed) and remove config keys: %s" % (len(res["env"]["applied"]), ", ".join(res["config_removed"]) or "none"))
+        return 0
+    ok("fingerprint strip complete: opsec profile applied (%d keys), config keys removed: %s" % (len(res["env"]["applied"]), ", ".join(res["config_removed"]) or "none"))
+    state = load_state(artex)
+    state["env_profile"] = "opsec"
+    save_state(artex, state)
+    findings, _, _ = audit_artex(artex)
+    for level, msg in findings:
+        (fail if level == "error" else warn)(msg)
+    if not findings:
+        ok("audit clean: no fingerprint or hardening findings")
+    info("restart or recreate the ARTEX panel container so .env and config changes take effect")
+    return 1 if any(level == "error" for level, _ in findings) else 0
+
+
 def cmd_install(args):
     errors, warnings = validate_repo()
     for w in warnings:
@@ -835,12 +885,12 @@ def build_parser():
 
     ae = sub.add_parser("apply-env", help="apply an env profile to the ARTEX .env")
     add_common(ae, suppress=True)
-    ae.add_argument("--profile", default="balanced", choices=["balanced", "stealth", "lab"])
+    ae.add_argument("--profile", default="balanced", choices=PROFILES)
     ae.add_argument("--force", action="store_true", help="overwrite existing keys")
 
     ins = sub.add_parser("install", help="install skills, env profile, custom tools, MCP presets, rules and visibility")
     add_common(ins, suppress=True)
-    ins.add_argument("--profile", default="balanced", choices=["balanced", "stealth", "lab"])
+    ins.add_argument("--profile", default="balanced", choices=PROFILES)
     ins.add_argument("--force", action="store_true", help="overwrite conflicting skills")
     ins.add_argument("--force-env", action="store_true", help="overwrite existing env keys")
     ins.add_argument("--no-skills", action="store_true")
@@ -860,6 +910,9 @@ def build_parser():
     sv = sub.add_parser("sync-visibility", help="enable installed kit skills for selected agents")
     add_common(sv, suppress=True)
     sv.add_argument("--agents", default=None)
+
+    sf = sub.add_parser("strip-fingerprints", help="apply the opsec profile and remove ARTEX assessment-label fingerprints from config.json")
+    add_common(sf, suppress=True)
 
     un = sub.add_parser("uninstall", help="remove installed skills and managed env block")
     add_common(un, suppress=True)
@@ -888,6 +941,8 @@ def main(argv=None):
         return cmd_apply_env(args)
     if cmd == "install":
         return cmd_install(args)
+    if cmd == "strip-fingerprints":
+        return cmd_strip_fingerprints(args)
     if cmd == "sync-tools":
         res = sync_tools(args)
         print(json.dumps(res, indent=2))

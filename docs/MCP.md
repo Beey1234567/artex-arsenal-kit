@@ -4,10 +4,18 @@ ARTEX supports MCP servers with `stdio`, `http` (Streamable HTTP) and `sse` tran
 
 ## Bundled presets (`mcps/presets.json`)
 
-| Preset | Transport | Command | Enabled by default |
+| Preset | Transport | Command / URL | Enabled by default |
 | --- | --- | --- | --- |
 | `neurosploit` | stdio | `neurosploit-mcp` | no |
 | `rea` | stdio | `/usr/local/bin/rea-task mcp` | no |
+| `ida-pro-mcp` | stdio | `ida-pro-mcp` (IDA Pro MCP bridge) | no |
+| `ghidra-mcp` | stdio | `ghidra-mcp` (Ghidra MCP bridge) | no |
+| `radare2-mcp` | stdio | `r2mcp` | no |
+| `binaryninja-mcp` | stdio | `binaryninja-mcp` | no |
+| `frida-mcp` | stdio | `frida-mcp` | no |
+| `burp-mcp` | sse | `http://host.docker.internal:9876/sse` | no |
+| `metasploit-mcp` | stdio | `msf-mcp` | no |
+| `c2-adapters` | stdio | `python3 /opt/artex-c2/c2_mcp_server.py` | no |
 
 Presets are created disabled so global discovery never fails before the binary or runner profile exists. After installing the server/container and enabling the preset in **System → MCP**, refresh tools; in sandbox mode stdio tool discovery happens on the first task run.
 
@@ -45,7 +53,11 @@ For `ARTEX_SANDBOX=required`, configure the runner with an administrator-owned p
 
 Mount it read-only into the runner and point `ARTEX_MCP_PROFILES_FILE` at it. Images must already exist on the runner's Docker engine and must follow ARTEX's MCP container contract (uid/gid 10001, read-only rootfs, `/usr/local/bin/artex-mcp-bridge` and `/usr/local/bin/artex-exec-wrap`, no additional `VOLUME`). See ARTEX `docs/MCP-CONTAINERS.md`.
 
-The kit ships `mcps/mcp-profiles.example.json` as a starting point. `artex-mcp-neurosploit:local` is an example name: build your own image with the neurosploit binary and MCP wrapper installed, and never put panel secrets in the profile env (credential-style names are rejected).
+The kit ships `mcps/mcp-profiles.example.json` as a starting point for `rea`, `neurosploit`, `ida-pro-mcp`, `ghidra-mcp`, `radare2-mcp`, `binaryninja-mcp`, `frida-mcp` and `c2-adapters`. Install the matching MCP server in the image and adjust the binary path; image names are examples. IDA Pro and Binary Ninja require their commercial licenses/installers inside the image; Ghidra MCP requires the Ghidra bridge server; Burp MCP uses the Burp extension SSE endpoint and may need `host.docker.internal` or an explicit bridge URL. `artex-mcp-neurosploit:local` is an example name: build your own image with the neurosploit binary and MCP wrapper installed, and never put panel secrets in the profile env (credential-style names are rejected).
+
+## C2 MCP bridge
+
+The `c2-adapters` preset runs `c2/c2_mcp_server.py` (from this kit) and exposes `c2_status`, `c2_sessions`, `c2_listeners`, `c2_execute`, `c2_upload`, `c2_download`, `c2_generate` and `c2_kill`. Copy `c2/` into your MCP image at `/opt/artex-c2` and mount/provide `c2-config.json` (see `c2/README.md`); secrets come from environment variables (`${ENV_VAR}` placeholders are expanded at load time). Keep the C2 config readable only by the operator/runner.
 
 ## HTTP / SSE MCP servers
 

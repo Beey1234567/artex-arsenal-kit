@@ -32,6 +32,9 @@ This guide covers secure, reliable ARTEX configuration for authorized engagement
 - Do not configure `task_user_agents`/assessment labels unless the program requires them.
 - Use the kit's custom tools and explicit tool User-Agent flags; avoid default scanner signatures.
 - See [STEALTH.md](STEALTH.md) for the full checklist and limitations.
+- Run `strip-fingerprints` to remove ARTEX assessment labels and apply the `opsec` profile.
+- Run `decoy_detect` before executing/importing/deserializing target-provided artifacts and follow [OPSEC-DECOYS.md](OPSEC-DECOYS.md); see the `decoy-honeypot-detection` skill.
+- For C2 operations, follow `c2-operations` and `c2/README.md`: authorized scope, audit ledger, no secrets in config files, cleanup of sessions/listeners/implants.
 
 ## 5. LLM and model routing
 

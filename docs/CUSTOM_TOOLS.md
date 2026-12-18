@@ -1,6 +1,6 @@
 # Custom tools
 
-The kit ships 18 custom tools in `custom-tools/<key>.json`. Each file matches the ARTEX `POST /api/tools/custom` request shape:
+The kit ships 29 custom tools in `custom-tools/<key>.json`. Each file matches the ARTEX `POST /api/tools/custom` request shape:
 
 ```json
 {
@@ -75,6 +75,17 @@ Without an API token you can still import a tool manually in **System → Tools 
 | `hash_identify` | `hash` | Heuristic format candidates with ambiguity notes |
 | `robots_sitemap` | `base_url` | Fetches `/robots.txt` and `/sitemap.xml` |
 | `wordlist_inventory` | none | Lists `/opt/wordlists` and `/workspace/wordlists` with line counts |
+| `tech_fingerprint` | `url`, `insecure=false` | Server/framework/CMS/CDN/version fingerprints, CPE candidates and CVE search queries |
+| `cve_lookup` | `keyword`/`cve`/`cpe`/`data_file` | NVD 2.0 CVE lookup with CVSS/description/references (egress allowlist needed) |
+| `subdomain_takeover_check` | `domain` | CNAME chain + provider error-page takeover detection |
+| `dns_axfr_check` | `domain`, `nameserver` | NS discovery and AXFR misconfiguration check |
+| `jwt_crack` | `token`, `wordlist` | HS256/384/512 secret check against built-in list or wordlist |
+| `ssti_probe` | `url`, `param`, `method=GET` | Arithmetic template payload lead probe (reports `49` evaluation candidates) |
+| `xss_reflection_check` | `url`, `param`, `method=GET` | Raw vs escaped reflection lead check with snippet |
+| `open_redirect_check` | `url`, `param` | Redirect payload probe without following redirects |
+| `secret_scan` | `path`, `max_files`, `max_bytes` | Masked secret-pattern scan of authorized workspace files |
+| `s3_bucket_check` | `bucket`, `region` | S3 listing/website exposure and NoSuchBucket check |
+| `decoy_detect` | `url` and/or `path` | ArtexPot/honeypot/decoy OPSEC inspection without executing artifacts |
 
 ## Security notes
 
