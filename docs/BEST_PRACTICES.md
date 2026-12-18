@@ -35,6 +35,7 @@ This guide covers secure, reliable ARTEX configuration for authorized engagement
 - Run `strip-fingerprints` to remove ARTEX assessment labels and apply the `opsec` profile.
 - Run `decoy_detect` before executing/importing/deserializing target-provided artifacts and follow [OPSEC-DECOYS.md](OPSEC-DECOYS.md); see the `decoy-honeypot-detection` skill.
 - For C2 operations, follow `c2-operations` and `c2/README.md`: authorized scope, audit ledger, no secrets in config files, cleanup of sessions/listeners/implants.
+- For redirector/tunnel operations, follow `redirector-operations` and [REDIRECTOR.md](REDIRECTOR.md): scope lists, command allowlist, TLS/token, audit log and output filtering for token savings.
 
 ## 5. LLM and model routing
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+
+- Added redirector/tunnel module (`redirector/`): direct HTTP+Streamable-HTTP-MCP agent, C2-style reverse long-poll relay, stdio MCP bridge, scope enforcement, command allowlist, audit JSONL and server-side output filtering for lower latency/fewer tokens.
+- Added `redirector-operations` skill and MCP presets `redirector` + `redirector-relay` (12 MCP presets total, 29 skills total).
+- Added `docs/REDIRECTOR.md` and redirector documentation in README/MCP/ARCHITECTURE/BEST_PRACTICES.
+- Added redirector tests (direct agent auth/exec/filter/scope/MCP, stdio bridge, reverse tunnel relay).
+
 ## 1.1.0
 
 - Added 8 skills: `cve-research-fingerprint`, `end-to-end-pentest`, `exploit-development`, `recon-oneliners`, `web-exploitation`, `post-exploitation`, `c2-operations`, `decoy-honeypot-detection`.

@@ -27,6 +27,7 @@ All requests use `urllib` with redirects disabled so a bearer token is never for
 - `c2/` — dependency-free C2 adapters (Sliver, Adaptix, Cobalt Strike, generic HTTP), CLI and MCP stdio server; every action is appended to an audit JSONL ledger.
 - `presets/env/opsec.env` + `strip-fingerprints` — strict OPSEC env profile and removal of assessment-label fingerprints from `config.json` (with backups).
 - `custom-tools/decoy_detect.json` + `decoy-honeypot-detection` skill — static inspection of URLs/workspace artifacts for ArtexPot-style decoys and honeypots; never executes artifacts.
+- `redirector/` — direct/reverse execution hop with MCP/HTTP APIs, relay long-poll tunnel, scope enforcement, filtering and audit.
 - `assets/artex-platform.png` — platform screenshot captured from `/opt/ARTEX/web` in mock mode with Playwright.
 
 ## Runtime behavior

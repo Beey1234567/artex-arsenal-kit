@@ -1,7 +1,7 @@
 {
   "name": "artex-arsenal-kit",
-  "version": "1.1.0",
-  "description": "Complete upgrade kit for ARTEX: offensive skills, custom tools, MCP presets, C2 adapters, hardening rules, decoy/honeypot detection, stealth/fingerprint removal and a cross-platform installer for Windows, macOS and Linux.",
+  "version": "1.2.0",
+  "description": "Complete upgrade kit for ARTEX: offensive skills, custom tools, MCP presets, C2 adapters, redirector/tunnel, hardening rules, decoy/honeypot detection, stealth/fingerprint removal and a cross-platform installer for Windows, macOS and Linux.",
   "artex_upstream": "https://github.com/BaaRai/ARTEX",
   "license": "MIT",
   "skills": [
@@ -28,6 +28,7 @@
     "post-exploitation",
     "recon-oneliners",
     "red-team-operations",
+    "redirector-operations",
     "reverse-engineering-playbook",
     "stealth-fingerprint-control",
     "vulnerability-playbooks",
@@ -75,7 +76,9 @@
     "frida-mcp",
     "burp-mcp",
     "metasploit-mcp",
-    "c2-adapters"
+    "c2-adapters",
+    "redirector",
+    "redirector-relay"
   ],
   "intercept_rules": [
     "[arsenal] Third-party code download from code/exploit hosts",

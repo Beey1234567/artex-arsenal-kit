@@ -19,7 +19,7 @@ cd artex-arsenal-kit
 python3 scripts/artex_kit.py validate
 ```
 
-Expected output: `kit valid: 28 skills, 29 custom tools, 10 MCP presets, 6 rules, 4 env profiles`.
+Expected output: `kit valid: 29 skills, 29 custom tools, 12 MCP presets, 6 rules, 4 env profiles`.
 
 ## 4. Install
 

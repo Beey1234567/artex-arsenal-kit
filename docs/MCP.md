@@ -16,6 +16,8 @@ ARTEX supports MCP servers with `stdio`, `http` (Streamable HTTP) and `sse` tran
 | `burp-mcp` | sse | `http://host.docker.internal:9876/sse` | no |
 | `metasploit-mcp` | stdio | `msf-mcp` | no |
 | `c2-adapters` | stdio | `python3 /opt/artex-c2/c2_mcp_server.py` | no |
+| `redirector` | http | `http://host.docker.internal:8790/mcp` (direct agent) | no |
+| `redirector-relay` | http | `http://host.docker.internal:8791/mcp` (reverse relay, `X-Redirector-Target`) | no |
 
 Presets are created disabled so global discovery never fails before the binary or runner profile exists. After installing the server/container and enabling the preset in **System → MCP**, refresh tools; in sandbox mode stdio tool discovery happens on the first task run.
 
@@ -58,6 +60,10 @@ The kit ships `mcps/mcp-profiles.example.json` as a starting point for `rea`, `n
 ## C2 MCP bridge
 
 The `c2-adapters` preset runs `c2/c2_mcp_server.py` (from this kit) and exposes `c2_status`, `c2_sessions`, `c2_listeners`, `c2_execute`, `c2_upload`, `c2_download`, `c2_generate` and `c2_kill`. Copy `c2/` into your MCP image at `/opt/artex-c2` and mount/provide `c2-config.json` (see `c2/README.md`); secrets come from environment variables (`${ENV_VAR}` placeholders are expanded at load time). Keep the C2 config readable only by the operator/runner.
+
+## Redirector MCP
+
+The `redirector` preset is a Streamable HTTP MCP template for `redirector/agent.py` (direct mode); `redirector-relay` targets `redirector/relay.py` for C2-style reverse long-poll tunnels. Set the `Authorization` header token and, for the relay, `X-Redirector-Target`. Tools: `redirector_status`, `redirector_exec`, `redirector_http`, `redirector_tcp`, `redirector_dns`. See [REDIRECTOR.md](REDIRECTOR.md) and [../redirector/README.md](../redirector/README.md).
 
 ## HTTP / SSE MCP servers
 
