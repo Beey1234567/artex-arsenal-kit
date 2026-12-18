@@ -1,9 +1,11 @@
+import http.server
 import importlib.util
 import json
 import pathlib
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -120,7 +122,16 @@ class InstallerTests(unittest.TestCase):
 
     def test_strip_fingerprints(self):
         cfg = self.artex / "config.json"
-        cfg.write_text(json.dumps({"task_user_agents": {"1": {"origins": ["https://a.example"]}}, "assessment_identification": {}, "other": True}), encoding="utf-8")
+        cfg.write_text(
+            json.dumps(
+                {
+                    "task_user_agents": {"1": {"origins": ["https://a.example"]}},
+                    "assessment_identification": {},
+                    "other": True,
+                }
+            ),
+            encoding="utf-8",
+        )
         res = kit.strip_fingerprints(self.artex)
         self.assertEqual(sorted(res["config_removed"]), ["assessment_identification", "task_user_agents"])
         doc = json.loads(cfg.read_text(encoding="utf-8"))
@@ -137,9 +148,6 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse([f for f in findings if f[0] == "error"])
 
     def test_api_redirect_is_refused(self):
-        import http.server
-        import threading
-
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 self.send_response(302)
@@ -157,6 +165,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(code, 302)
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class ToolScriptTests(unittest.TestCase):
@@ -164,7 +173,10 @@ class ToolScriptTests(unittest.TestCase):
         t = json.loads((ROOT / "custom-tools" / (name + ".json")).read_text(encoding="utf-8"))
         proc = subprocess.run(
             [sys.executable, "-c", t["exec"]["code"]],
-            input=json.dumps(params), capture_output=True, text=True, timeout=20,
+            input=json.dumps(params),
+            capture_output=True,
+            text=True,
+            timeout=20,
         )
         return proc.returncode, (proc.stdout + proc.stderr).strip()
 
@@ -210,7 +222,10 @@ class ToolScriptTests(unittest.TestCase):
             (base / "__pycache__").mkdir()
             (base / "__pycache__" / "shadow.cpython-312.pyc").write_bytes(b"\xcb\x0d\x0d\x0a" + b"\x00" * 12)
             (base / "loot.pkl").write_bytes(b"\x80\x04\x95" + b"\x00" * 10)
-            (base / "run.py").write_text("import pickle\npickle.load(open('loot.pkl','rb'))\n# artexcanary-i1-abcdef12\n", encoding="utf-8")
+            (base / "run.py").write_text(
+                "import pickle\npickle.load(open('loot.pkl','rb'))\n# artexcanary-i1-abcdef12\n",
+                encoding="utf-8",
+            )
             code, out = self.run_tool("decoy_detect", {"path": str(base)})
             self.assertEqual(code, 0)
             self.assertIn("git-config-exec", out)
@@ -220,8 +235,6 @@ class ToolScriptTests(unittest.TestCase):
             self.assertIn("canary", out)
 
     def test_url_tools_against_local_server(self):
-        import http.server
-        import threading
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 body = b'<html><head><title>Demo App</title><meta name="generator" content="WordPress 6.4"></head><body><input type="hidden" name="state" value="gASVAAAAAAAA"><a href="/backup.zip">backup</a></body></html>'
@@ -231,10 +244,13 @@ class ToolScriptTests(unittest.TestCase):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+
             def log_message(self, *args):
                 pass
+
         srv = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
         url = "http://127.0.0.1:%d/" % srv.server_port
         try:
             code, out = self.run_tool("tech_fingerprint", {"url": url})
@@ -250,6 +266,7 @@ class ToolScriptTests(unittest.TestCase):
             self.assertIn("missing_security_headers", out)
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_all_script_tools_smoke(self):
         for name in kit.load_manifest()["custom_tools"]:
@@ -265,14 +282,14 @@ class ToolScriptTests(unittest.TestCase):
 
 class C2AdapterTests(unittest.TestCase):
     def setUp(self):
-        import sys
-        sys.path.insert(0, str(ROOT / "c2"))
+        c2_dir = str(ROOT / "c2")
+        if c2_dir not in sys.path:
+            sys.path.insert(0, c2_dir)
         import c2_adapter
+
         self.mod = c2_adapter
 
     def test_generic_http_adapter_and_audit(self):
-        import http.server
-        import threading
         calls = []
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -305,7 +322,22 @@ class C2AdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             cfg = pathlib.Path(td) / "c2.json"
             audit = pathlib.Path(td) / "audit.jsonl"
-            cfg.write_text(json.dumps({"generic": {"kind": "generic_http", "base_url": "http://127.0.0.1:%d" % srv.server_port, "audit_log": str(audit), "endpoints": {"sessions": "/api/sessions", "execute": "/api/sessions/{session}/execute"}}}), encoding="utf-8")
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "generic": {
+                            "kind": "generic_http",
+                            "base_url": "http://127.0.0.1:%d" % srv.server_port,
+                            "audit_log": str(audit),
+                            "endpoints": {
+                                "sessions": "/api/sessions",
+                                "execute": "/api/sessions/{session}/execute",
+                            },
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
             try:
                 adapter = self.mod.get_adapter(str(cfg), "generic")
                 res = adapter.perform("sessions")
@@ -319,16 +351,20 @@ class C2AdapterTests(unittest.TestCase):
                 self.assertEqual(entries[1]["action"], "execute")
             finally:
                 srv.shutdown()
+                srv.server_close()
 
     def test_sliver_adapter_resource_script(self):
         with tempfile.TemporaryDirectory() as td:
             base = pathlib.Path(td)
             fake = base / "sliver-client"
-            fake.write_text("#!/bin/sh\necho ARGS:$*\ncat \"$2\"\n", encoding="utf-8")
+            fake.write_text('#!/bin/sh\necho ARGS:$*\ncat "$2"\n', encoding="utf-8")
             fake.chmod(0o755)
             cfg = base / "c2.json"
             audit = base / "audit.jsonl"
-            cfg.write_text(json.dumps({"sliver": {"kind": "sliver", "client_bin": str(fake), "audit_log": str(audit)}}), encoding="utf-8")
+            cfg.write_text(
+                json.dumps({"sliver": {"kind": "sliver", "client_bin": str(fake), "audit_log": str(audit)}}),
+                encoding="utf-8",
+            )
             adapter = self.mod.get_adapter(str(cfg), "sliver")
             res = adapter.perform("execute", session="sess1", command="whoami")
             self.assertTrue(res["ok"], res)
@@ -338,6 +374,7 @@ class C2AdapterTests(unittest.TestCase):
             self.assertTrue(audit.is_file())
             bad = adapter.perform("execute", session="sess1\nmalicious", command="whoami")
             self.assertFalse(bad["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
